@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Luksong Tinik</title>
+<style>
+  body {
+    margin: 0;
+    background: #a0d8f7;
+    font-family: 'Arial', sans-serif;
+    text-align: center;
+    user-select: none;
+  }
+  h1 {
+    margin: 20px 0 10px;
+  }
+  canvas {
+    background: #7bc043;
+    display: block;
+    margin: 0 auto;
+    border: 3px solid #333;
+  }
+  #score {
+    font-size: 24px;
+    margin-top: 10px;
+    font-weight: bold;
+  }
+  #instructions {
+    font-size: 14px;
+    margin-top: 5px;
+    color: #222;
+  }
+</style>
+</head>
+<body>
+<h1>Luksong Tinik</h1>
+<canvas id="gameCanvas" width="600" height="300"></canvas>
+<div id="score">Score: 0</div>
+<div id="instructions">Press SPACE or TAP to jump</div>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // Game variables
+  let score = 0;
+  let gameOver = false;
+
+  // Player properties
+  const player = {
+    x: 50,
+    y: 220,
+    width: 40,
+    height: 50,
+    yVelocity: 0,
+    gravity: 0.8,
+    jumpForce: -15,
+    onGround: true
+  };
+
+  // Spikes array
+  const spikes = [];
+  let spikeSpawnTimer = 0;
+  const spikeSpawnInterval = 90; // frames
+
+  function drawPlayer() {
+    ctx.fillStyle = '#f28c28'; // orange - representing a player (maybe a child)
+    ctx.fillRect(player.x, player.y, player.width, player.height);
+
+    // Add eyes for fun
+    ctx.fillStyle = '#000';
+    ctx.fillRect(player.x + 10, player.y + 15, 6, 6);
+    ctx.fillRect(player.x + 24, player.y + 15, 6, 6);
+  }
+
+  function drawSpike(spike) {
+    ctx.fillStyle = '#333';
+    ctx.beginPath();
+    ctx.moveTo(spike.x, spike.y + spike.height);
+    ctx.lineTo(spike.x + spike.width/2, spike.y);
+    ctx.lineTo(spike.x + spike.width, spike.y + spike.height);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function spawnSpike() {
+    spikes.push({
+      x: canvas.width,
+      y: 270,
+      width: 30,
+      height: 30,
+      passed: false
+    });
+  }
+
+  function resetGame() {
+    score = 0;
+    gameOver = false;
+    spikes.length = 0;
+    player.y = 220;
+    player.yVelocity = 0;
+    player.onGround = true;
+    spikeSpawnTimer = 0;
+    document.getElementById('score').textContent = "Score: 0";
+  }
+
+  function update() {
+    if (gameOver) return;
+
+    // Player physics
+    player.yVelocity += player.gravity;
+    player.y += player.yVelocity;
+
+    if (player.y + player.height >= 270) {
+      player.y = 270 - player.height;
+      player.yVelocity = 0;
+      player.onGround = true;
+    } else {
+      player.onGround = false;
+    }
+
+    // Spawn spikes
+    spikeSpawnTimer++;
+    if (spikeSpawnTimer >= spikeSpawnInterval) {
+      spawnSpike();
+      spikeSpawnTimer = 0;
+    }
+
+    // Move spikes
+    for (let i = spikes.length -1; i >= 0; i--) {
+      let spike = spikes[i];
+      spike.x -= 6; // speed
+
+      // Check for collision
+      if (
+        player.x < spike.x + spike.width &&
+        player.x + player.width > spike.x &&
+        player.y + player.height > spike.y
+      ) {
+        gameOver = true;
+        document.getElementById('instructions').textContent = "Game Over! Tap or press SPACE to restart.";
+      }
+
+      // Increase score if spike passed player
+      if (!spike.passed && spike.x + spike.width < player.x) {
+        spike.passed = true;
+        score++;
+        document.getElementById('score').textContent = "Score: " + score;
+      }
+
+      // Remove spikes off screen
+      if (spike.x + spike.width < 0) {
+        spikes.splice(i, 1);
+      }
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Ground
+    ctx.fillStyle = '#654321';
+    ctx.fillRect(0, 270, canvas.width, 30);
+
+    drawPlayer();
+
+    spikes.forEach(drawSpike);
+  }
+
+  function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+  }
+
+  // Jump handler
+  function jump() {
+    if (!gameOver && player.onGround) {
+      player.yVelocity = player.jumpForce;
+    } else if (gameOver) {
+      resetGame();
+      document.getElementById('instructions').textContent = "Press SPACE or TAP to jump";
+    }
+  }
+
+  // Controls
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      jump();
+    }
+  });
+
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    jump();
+  }, { passive: false });
+
+  canvas.addEventListener('mousedown', jump);
+
+  gameLoop();
+</script>
+</body>
+</html>
